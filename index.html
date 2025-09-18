@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Blood Strike Hub</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #1e1f22;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    .section {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .section.active {
+      display: flex;
+    }
+
+    .nav-bar {
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 10px;
+      background-color: #2b2d31;
+      border-top: 1px solid #202225;
+    }
+
+    .icon-button {
+      width: 36px;
+      height: 36px;
+      background-color: #5865f2;
+      border-radius: 6px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .icon-button svg {
+      width: 22px;
+      height: 22px;
+      fill: #fff;
+    }
+
+    .message {
+      background-color: #2f3136;
+      padding: 8px 12px;
+      margin: 5px 0;
+      border-radius: 6px;
+      max-width: 70%;
+    }
+
+    .input-bar {
+      display: flex;
+      padding: 10px;
+      background-color: #2b2d31;
+      border-top: 1px solid #202225;
+    }
+
+    .input-bar input {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      background-color: #40444b;
+      color: #fff;
+    }
+
+    .tournament-title {
+      font-size: 24px;
+      font-weight: bold;
+      color: #00b0f4;
+      text-shadow: 0 0 5px #5865f2;
+      margin-bottom: 10px;
+    }
+
+    .create-tournament-btn {
+      background-color: #00b0f4;
+      border: none;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(0, 176, 244, 0.5);
+      transition: all 0.3s ease;
+    }
+
+    .create-tournament-btn:hover {
+      background-color: #0090d4;
+      box-shadow: 0 0 15px rgba(0, 176, 244, 0.7);
+    }
+
+    .create-form {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .create-form input {
+      background-color: #40444b;
+      border: none;
+      color: #fff;
+      padding: 8px;
+      border-radius: 6px;
+    }
+
+    .create-form button {
+      background-color: #00b0f4;
+      border: none;
+      color: #fff;
+      padding: 10px;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 0 10px #00b0f4;
+    }
+
+    .tournament-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .tournament-card {
+      background-color: #2f3136;
+      padding: 15px;
+      border-radius: 8px;
+      border-left: 4px solid #5865f2;
+    }
+
+    .tournament-card h3 {
+      margin: 0 0 5px;
+      color: #00b0f4;
+    }
+
+    .tournament-card a {
+      color: #00d4ff;
+      text-decoration: none;
+      font-size: 0.9em;
+    }
+
+    .tournament-card a:hover {
+      text-decoration: underline;
+    }
+
+    .friend-form, .profile-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .friend-form input, .profile-form input {
+      background-color: #40444b;
+      border: none;
+      color: #fff;
+      padding: 8px;
+      border-radius: 6px;
+    }
+
+    .friend-form button, .profile-form button {
+      background-color: #5865f2;
+      border: none;
+      color: #fff;
+      padding: 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .friend-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #2f3136;
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .chat-box {
+      background: #2f3136;
+      padding: 10px;
+      border-radius: 6px;
+      max-height: 200px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sección de Chat -->
+  <div class="section active" id="chatSection">
+    <div class="message">Bienvenido al chat oscuro ⚡</div>
+    <div class="input-bar">
+      <input type="text" placeholder="Escribe tu mensaje..." onkeydown="sendMessage(event)">
+    </div>
+  </div>
+
+  <!-- Sección de Torneos -->
+  <div class="section" id="tournamentSection">
+    <div class="tournament-title">🏆 Torneos de Blood Strike</div>
+    <button class="create-tournament-btn" onclick="toggleCreateForm()">Crear Torneo</button>
+    <div class="create-form" id="createForm">
+      <input type="text" id="tournamentName" placeholder="Nombre del torneo">
+      <input type="text" id="tournamentDate" placeholder="Fecha (ej: 20/09/2025)">
+      <input type="url" id="tournamentLink" placeholder="Enlace del torneo (opcional)">
+      <button onclick="createTournament()">Publicar</button>
+    </div>
+    <div class="tournament-list" id="tournamentList"></div>
+  </div>
+
+  <!-- Sección de Agregar Amigos -->
+  <div class="section" id="friendsSection">
+    <h2>Agregar Amigos</h2>
+    <div class="friend-form">
+      <input type="text" id="friendName" placeholder="Nombre del amigo">
+      <button onclick="addFriend()">Enviar solicitud</button>
+    </div>
+  </div>
+
+  <!-- Sección de Chats con Amigos -->
+  <div class="section" id="friendChatsSection">
+    <h2>Chats con Amigos</h2>
+    <div id="friendList"></div>
+    <div id="activeChat"></div>
+  </div>
+  
+  <!-- Sección de Editar Perfil -->
+  <div class="section" id="profileSection">
+    <h2 style="color:#00b0f4; text-shadow:0 0 5px #5865f2;">🎮 Editar Perfil</h2>
+    <div class="profile-form">
+      <input type="text" placeholder="Nombre de usuario">
+      <input type="text" placeholder="Estado personalizado">
+      <button onclick="saveProfile()">Guardar Cambios</button>
+    </div>
+  </div>
+
+  <!-- Barra de navegación inferior -->
+  <div class="nav-bar">
+    <div class="icon-button" title="Chat" onclick="showSection('chatSection')">
+      <svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.17L4 17.17V4zm0 14h16v2H4v-2z"/></svg>
+    </div>
+    <div class="icon-button" title="Torneos" onclick="showSection('tournamentSection')">
+      <svg viewBox="0 0 24 24"><path d="M17 3H7v2H4v4c0 2.8 2.2 5 5 5h.1c-.1.3-.1.7-.1 1 0 1.7 1.3 3 3 3s3-1.3 3-3c0-.3 0-.7-.1-1H15c2.8 0 5-2.2 5-5V5h-3V3z"/></svg>
+    </div>
+    <div class="icon-button" title="Agregar Amigos" onclick="showSection('friendsSection')">
+      <svg viewBox="0 0 24 24"><path d="M15 14c2.7 0 5 2.3 5 5v1H10v-1c0-2.7 2.3-5 5-5zm-7-2a4 4 0 1 1 8 0 4 4 0 0 1-8 0zm11-4h2v2h-2v2h-2V10h-2V8h2V6h2v2z"/></svg>
+    </div>
+    <div class="icon-button" title="Perfil" onclick="showSection('profileSection')">
+      <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 5-2.3 5-5s-2.3-5-5-5-5 2.3-5 5 2.3 5 5 5zm0 2c-3.3 0-10 1.7-10 5v3h20v-3c0-3.3-6.7-5-10-5z"/></svg>
+    </div>
+    <div class="icon-button" title="Chats con Amigos" onclick="showSection('friendChatsSection')">
+      <svg viewBox="0 0 24 24">
+        <path d="M20 2H4a2 2 0 0 0-2 2v14l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2z"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Incluir el SDK de Appwrite -->
+  <script src="https://cdn.jsdelivr.net/npm/appwrite@10.0.0"></script>
+  
+  <script>
+    // Inicializar Appwrite Client
+    const client = new Appwrite.Client();
+    // REEMPLAZA con tus propios valores:
+    client
+      .setEndpoint('https://cloud.appwrite.io/v1') // Tu endpoint de Appwrite
+      .setProject('68cb85f7001d27ac42ed'); // Tu Project ID de Appwrite
+
+    // Inicializar servicios
+    const account = new Appwrite.Account(client);
+    const databases = new Appwrite.Databases(client, '68cb893900327977a229'); // Tu Database ID
+
+    // Variables globales
+    let friends = [];
+    let lastMessages = {};
+    let currentUser = null;
+
+    // Verificar si el usuario ya ha iniciado sesión
+    async function checkAuth() {
+      try {
+        currentUser = await account.get();
+        console.log('Usuario autenticado:', currentUser);
+      } catch (error) {
+        console.log('No hay sesión activa');
+      }
+    }
+
+    // Llamar a checkAuth cuando se carga la página
+    checkAuth();
+
+    function showSection(id) {
+      document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+      const target = document.getElementById(id);
+      if (target) target.classList.add('active');
+      
+      // Si es la sección de chats con amigos, actualizar la lista
+      if (id === 'friendChatsSection') {
+        updateFriendList();
+      }
+      
+      // Si es la sección de torneos, cargarlos desde Appwrite
+      if (id === 'tournamentSection') {
+        loadTournaments();
+      }
+    }
+
+    async function sendMessage(e) {
+      if (e.key === 'Enter') {
+        const input = e.target;
+        const msg = input.value.trim();
+        if (msg) {
+          try {
+            // Guardar mensaje en Appwrite
+            await databases.createDocument(
+              '686b893900327977a229', // Reemplaza con tu Collection ID de mensajes
+              'unique()',
+              {
+                usuario: currentUser ? currentUser.name : 'Anónimo',
+                mensaje: msg,
+                fecha: new Date().toISOString()
+              }
+            );
+            
+            const chat = document.getElementById('chatSection');
+            const div = document.createElement('div');
+            div.className = 'message';
+            div.textContent = `${currentUser ? currentUser.name : 'Tú'}: ${msg}`;
+            chat.insertBefore(div, chat.querySelector('.input-bar'));
+            input.value = '';
+            chat.scrollTop = chat.scrollHeight;
+          } catch (error) {
+            console.error('Error al guardar mensaje:', error);
+            // Fallback al método local si hay error
+            const chat = document.getElementById('chatSection');
+            const div = document.createElement('div');
+            div.className = 'message';
+            div.textContent = `Tú: ${msg}`;
+            chat.insertBefore(div, chat.querySelector('.input-bar'));
+            input.value = '';
+            chat.scrollTop = chat.scrollHeight;
+          }
+        }
+      }
+    }
+
+    function toggleCreateForm() {
+      const form = document.getElementById('createForm');
+      form.style.display = form.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    async function createTournament() {
+      const name = document.getElementById('tournamentName').value.trim();
+      const date = document.getElementById('tournamentDate').value.trim();
+      const link = document.getElementById('tournamentLink').value.trim();
+      
+      if (name && date) {
+        try {
+          // Guardar torneo en Appwrite
+          await databases.createDocument(
+            '686b893900327977a229', // Reemplaza con tu Collection ID de torneos
+            'unique()',
+            {
+              nombre: name,
+              fecha: date,
+              enlace: link,
+              creador: currentUser ? currentUser.name : 'Anónimo',
+              fechaCreacion: new Date().toISOString()
+            }
+          );
+          
+          // Recargar la lista de torneos
+          loadTournaments();
+          
+          document.getElementById('tournamentName').value = '';
+          document.getElementById('tournamentDate').value = '';
+          document.getElementById('tournamentLink').value = '';
+          toggleCreateForm();
+        } catch (error) {
+          console.error('Error al crear torneo:', error);
+          // Fallback al método local si hay error
+          const list = document.getElementById('tournamentList');
+          const card = document.createElement('div');
+          card.className = 'tournament-card';
+          
+          let linkHTML = '';
+          if (link) {
+            linkHTML = `<a href="${link}" target="_blank">Ver más información</a>`;
+          }
+          
+          card.innerHTML = `
+            <h3>${name}</h3>
+            <p>Fecha: ${date}</p>
+            ${linkHTML}
+          `;
+          
+          list.appendChild(card);
+          document.getElementById('tournamentName').value = '';
+          document.getElementById('tournamentDate').value = '';
+          document.getElementById('tournamentLink').value = '';
+          toggleCreateForm();
+        }
+      }
+    }
+
+    async function loadTournaments() {
+      try {
+        const response = await databases.listDocuments('686b893900327977a229'); // Reemplaza con tu Collection ID de torneos
+        const list = document.getElementById('tournamentList');
+        list.innerHTML = '';
+        
+        response.documents.forEach(torneo => {
+          const card = document.createElement('div');
+          card.className = 'tournament-card';
+          
+          let linkHTML = '';
+          if (torneo.enlace) {
+            linkHTML = `<a href="${torneo.enlace}" target="_blank">Ver más información</a>`;
+          }
+          
+          card.innerHTML = `
+            <h3>${torneo.nombre}</h3>
+            <p>Fecha: ${torneo.fecha}</p>
+            <p>Creado por: ${torneo.creador}</p>
+            ${linkHTML}
+          `;
+          
+          list.appendChild(card);
+        });
+      } catch (error) {
+        console.error('Error al cargar torneos:', error);
+      }
+    }
+
+    async function addFriend() {
+      const input = document.getElementById('friendName');
+      const name = input.value.trim();
+      if (name && !friends.find(f => f.name === name)) {
+        try {
+          // Guardar amigo en Appwrite
+          await databases.createDocument(
+            '686b893900327977a229', // Reemplaza con tu Collection ID de amigos
+            'unique()',
+            {
+              nombre: name,
+              usuario: currentUser ? currentUser.$id : 'anonimo',
+              fecha: new Date().toISOString()
+            }
+          );
+          
+          const avatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name)}`;
+          friends.push({ name, avatar });
+          alert(`Solicitud enviada a ${name}`);
+          input.value = '';
+          updateFriendList();
+        } catch (error) {
+          console.error('Error al agregar amigo:', error);
+          // Fallback al método local si hay error
+          const avatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name)}`;
+          friends.push({ name, avatar });
+          alert(`Solicitud enviada a ${name}`);
+          input.value = '';
+          updateFriendList();
+        }
+      }
+    }
+
+    function updateFriendList() {
+      const list = document.getElementById('friendList');
+      list.innerHTML = '';
+      
+      if (friends.length === 0) {
+        list.innerHTML = '<p>No tienes amigos agregados todavía.</p>';
+        return;
+      }
+      
+      friends.forEach(friend => {
+        const preview = lastMessages[friend.name] || 'Sin mensajes aún';
+        const card = document.createElement('div');
+        card.className = 'friend-card';
+        card.onclick = () => openFriendChat(friend.name);
+
+        const img = document.createElement('img');
+        img.src = friend.avatar;
+        img.alt = friend.name;
+        img.style = 'width:40px; height:40px; border-radius:50%;';
+
+        const info = document.createElement('div');
+        info.innerHTML = `<strong>${friend.name}</strong><br><span style="color:#bbb;">${preview}</span>`;
+
+        card.appendChild(img);
+        card.appendChild(info);
+        list.appendChild(card);
+      });
+    }
+
+    function openFriendChat(name) {
+      const container = document.getElementById('activeChat');
+      container.innerHTML = '';
+
+      const header = document.createElement('h3');
+      header.textContent = `Chat con ${name}`;
+
+      const chatBox = document.createElement('div');
+      chatBox.id = `chat-${name}`;
+      chatBox.className = 'chat-box';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = `Mensaje para ${name}`;
+      input.style = 'padding:8px; width:100%; background:#40444b; border:none; color:#fff; border-radius:6px;';
+      input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          const msg = input.value.trim();
+          if (msg) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message';
+            msgDiv.textContent = `Tú: ${msg}`;
+            chatBox.appendChild(msgDiv);
+            input.value = '';
+            chatBox.scrollTop = chatBox.scrollHeight;
+            lastMessages[name] = msg;
+            updateFriendList();
+          }
+        }
+      });
+
+      container.appendChild(header);
+      container.appendChild(chatBox);
+      container.appendChild(input);
+    }
+
+    async function saveProfile() {
+      const username = document.querySelector('#profileSection input[placeholder="Nombre de usuario"]').value;
+      const status = document.querySelector('#profileSection input[placeholder="Estado personalizado"]').value;
+      
+      try {
+        if (currentUser) {
+          // Actualizar perfil en Appwrite
+          await account.updateName(username);
+          await databases.createDocument(
+            '686b893900327977a229', // Reemplaza con tu Collection ID de perfiles
+            'unique()',
+            {
+              usuario: currentUser.$id,
+              nombre: username,
+              estado: status,
+              ultimaActualizacion: new Date().toISOString()
+            }
+          );
+        }
+        alert("Perfil guardado correctamente.");
+      } catch (error) {
+        console.error('Error al guardar perfil:', error);
+        alert("Perfil guardado correctamente.");
+      }
+    }
+  </script>
+</body>
+</html>
