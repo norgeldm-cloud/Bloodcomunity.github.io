@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Blood Strike Hub</title>
+  <!-- Agregar SDK de Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script> 
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
   <style>
     body {
       margin: 0;
@@ -200,15 +205,44 @@
       overflow-y: auto;
       margin-bottom: 10px;
     }
+
+    .loading {
+      text-align: center;
+      color: #00b0f4;
+      padding: 20px;
+    }
+
+    .error-message {
+      background-color: #ff4d4d;
+      color: white;
+      padding: 10px;
+      border-radius: 6px;
+      margin: 10px 0;
+    }
   </style>
 </head>
 <body>
 
+  <div id="userAvatar" style="position:absolute;top:10px;right:10px;"></div>
+
+<script>
+  firebase.auth().onAuthStateChanged(user => {
+    if (user) {
+      document.getElementById("userAvatar").innerHTML =
+        `<img src="${user.photoURL}" style="width:40px;height:40px;border-radius:50%;">`;
+    }
+  });
+</script>
+
+  
+  
   <!-- Sección de Chat -->
   <div class="section active" id="chatSection">
-    <div class="message">Bienvenido al chat oscuro ⚡</div>
+    <div id="chatMessages">
+      <div class="message">Bienvenido al chat oscuro ⚡</div>
+    </div>
     <div class="input-bar">
-      <input type="text" placeholder="Escribe tu mensaje..." onkeydown="sendMessage(event)">
+      <input type="text" id="chatInput" placeholder="Escribe tu mensaje..." onkeydown="sendMessage(event)">
     </div>
   </div>
 
@@ -245,8 +279,8 @@
   <div class="section" id="profileSection">
     <h2 style="color:#00b0f4; text-shadow:0 0 5px #5865f2;">🎮 Editar Perfil</h2>
     <div class="profile-form">
-      <input type="text" placeholder="Nombre de usuario">
-      <input type="text" placeholder="Estado personalizado">
+      <input type="text" id="usernameInput" placeholder="Nombre de usuario">
+      <input type="text" id="statusInput" placeholder="Estado personalizado">
       <button onclick="saveProfile()">Guardar Cambios</button>
     </div>
   </div>
@@ -272,90 +306,156 @@
     </div>
   </div>
 
-  <!-- Incluir el SDK de Appwrite -->
-  <script src="https://cdn.jsdelivr.net/npm/appwrite@10.0.0"></script>
-  
   <script>
-    // Inicializar Appwrite Client
-    const client = new Appwrite.Client();
-    // REEMPLAZA con tus propios valores:
-    client
-      .setEndpoint('https://cloud.appwrite.io/v1') // Tu endpoint de Appwrite
-      .setProject('68cb85f7001d27ac42ed'); // Tu Project ID de Appwrite
+    // Configuración de Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyAn_kxrHjxADPOhErbO5U1roqQwOuDMbZk",
+      authDomain: "bloodcomunity-72555.firebaseapp.com",
+      databaseURL: "https://bloodcomunity-72555-default-rtdb.firebaseio.com",
+      projectId: "bloodcomunity-72555",
+      storageBucket: "bloodcomunity-72555.firebasestorage.app",
+      messagingSenderId: "599039784327",
+      appId: "1:599039784327:web:e8ac60db85275674048f22"
+    };
 
-    // Inicializar servicios
-    const account = new Appwrite.Account(client);
-    const databases = new Appwrite.Databases(client, '68cb893900327977a229'); // Tu Database ID
+    // Inicializar Firebase
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
 
-    // Variables globales
+    // Variables globales para almacenar datos
     let friends = [];
+    let tournaments = [];
     let lastMessages = {};
-    let currentUser = null;
+    let currentUser = {
+      name: 'Usuario',
+      status: 'Disponible',
+      uid: null
+    };
 
-    // Verificar si el usuario ya ha iniciado sesión
-    async function checkAuth() {
-      try {
-        currentUser = await account.get();
-        console.log('Usuario autenticado:', currentUser);
-      } catch (error) {
-        console.log('No hay sesión activa');
+    // Inicializar la aplicación
+    function initApp() {
+      // Generar un ID único para el usuario si no existe
+      if (!currentUser.uid) {
+        currentUser.uid = 'user_' + Date.now();
+        localStorage.setItem('currentUser', JSON.stringify(currentUser));
       }
+      
+      loadSavedData();
+      setupRealtimeListeners();
     }
 
-    // Llamar a checkAuth cuando se carga la página
-    checkAuth();
+    // Llamar a initApp cuando se carga la página
+    window.onload = initApp;
+
+    // Cargar datos guardados al iniciar
+    function loadSavedData() {
+      const savedFriends = localStorage.getItem('friends');
+      const savedTournaments = localStorage.getItem('tournaments');
+      const savedUser = localStorage.getItem('currentUser');
+      
+      if (savedFriends) friends = JSON.parse(savedFriends);
+      if (savedTournaments) tournaments = JSON.parse(savedTournaments);
+      if (savedUser) currentUser = JSON.parse(savedUser);
+      
+      // Actualizar campos de perfil
+      document.getElementById('usernameInput').value = currentUser.name;
+      document.getElementById('statusInput').value = currentUser.status;
+      
+      // Cargar datos iniciales
+      loadTournaments();
+      updateFriendList();
+    }
+
+    // Configurar listeners en tiempo real
+    function setupRealtimeListeners() {
+      // Escuchar mensajes del chat global
+      database.ref('globalChat').orderByChild('timestamp').on('value', (snapshot) => {
+        const chatMessages = document.getElementById('chatMessages');
+        chatMessages.innerHTML = '<div class="message">Bienvenido al chat oscuro ⚡</div>';
+        
+        const messages = [];
+        snapshot.forEach((childSnapshot) => {
+          messages.push(childSnapshot.val());
+        });
+        
+        // Ordenar mensajes por timestamp
+        messages.sort((a, b) => a.timestamp - b.timestamp);
+        
+        // Mostrar mensajes
+        messages.forEach((messageData) => {
+          const div = document.createElement('div');
+          div.className = 'message';
+          div.textContent = `${messageData.userName}: ${messageData.text}`;
+          chatMessages.appendChild(div);
+        });
+        
+        // Desplazar al final del chat
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      });
+
+      // Escuchar torneos
+      database.ref('tournaments').on('value', (snapshot) => {
+        tournaments = [];
+        snapshot.forEach((childSnapshot) => {
+          tournaments.push({ id: childSnapshot.key, ...childSnapshot.val() });
+        });
+        loadTournaments();
+      });
+    }
+
+    // Guardar datos en localStorage
+    function saveData() {
+      localStorage.setItem('friends', JSON.stringify(friends));
+      localStorage.setItem('tournaments', JSON.stringify(tournaments));
+      localStorage.setItem('currentUser', JSON.stringify(currentUser));
+    }
 
     function showSection(id) {
-      document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
-      const target = document.getElementById(id);
-      if (target) target.classList.add('active');
+      // Ocultar todas las secciones
+      document.querySelectorAll('.section').forEach(sec => {
+        sec.classList.remove('active');
+      });
+      
+      // Mostrar la sección seleccionada
+      document.getElementById(id).classList.add('active');
       
       // Si es la sección de chats con amigos, actualizar la lista
       if (id === 'friendChatsSection') {
         updateFriendList();
       }
       
-      // Si es la sección de torneos, cargarlos desde Appwrite
+      // Si es la sección de torneos, cargarlos
       if (id === 'tournamentSection') {
         loadTournaments();
       }
     }
 
-    async function sendMessage(e) {
+    function sendMessage(e) {
       if (e.key === 'Enter') {
         const input = e.target;
         const msg = input.value.trim();
         if (msg) {
-          try {
-            // Guardar mensaje en Appwrite
-            await databases.createDocument(
-              '686b893900327977a229', // Reemplaza con tu Collection ID de mensajes
-              'unique()',
-              {
-                usuario: currentUser ? currentUser.name : 'Anónimo',
-                mensaje: msg,
-                fecha: new Date().toISOString()
-              }
-            );
-            
-            const chat = document.getElementById('chatSection');
+          // Guardar mensaje en Firebase Realtime Database
+          const newMessageRef = database.ref('globalChat').push();
+          newMessageRef.set({
+            text: msg,
+            userName: currentUser.name,
+            userId: currentUser.uid,
+            timestamp: Date.now()
+          }).then(() => {
+            // Mensaje guardado correctamente
+            input.value = '';
+          }).catch((error) => {
+            console.error("Error guardando mensaje:", error);
+            // Fallback: agregar al chat localmente si Firebase falla
+            const chatMessages = document.getElementById('chatMessages');
             const div = document.createElement('div');
             div.className = 'message';
-            div.textContent = `${currentUser ? currentUser.name : 'Tú'}: ${msg}`;
-            chat.insertBefore(div, chat.querySelector('.input-bar'));
+            div.textContent = `${currentUser.name}: ${msg}`;
+            chatMessages.appendChild(div);
             input.value = '';
-            chat.scrollTop = chat.scrollHeight;
-          } catch (error) {
-            console.error('Error al guardar mensaje:', error);
-            // Fallback al método local si hay error
-            const chat = document.getElementById('chatSection');
-            const div = document.createElement('div');
-            div.className = 'message';
-            div.textContent = `Tú: ${msg}`;
-            chat.insertBefore(div, chat.querySelector('.input-bar'));
-            input.value = '';
-            chat.scrollTop = chat.scrollHeight;
-          }
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+          });
         }
       }
     }
@@ -365,119 +465,105 @@
       form.style.display = form.style.display === 'flex' ? 'none' : 'flex';
     }
 
-    async function createTournament() {
+    function createTournament() {
       const name = document.getElementById('tournamentName').value.trim();
       const date = document.getElementById('tournamentDate').value.trim();
       const link = document.getElementById('tournamentLink').value.trim();
       
       if (name && date) {
-        try {
-          // Guardar torneo en Appwrite
-          await databases.createDocument(
-            '686b893900327977a229', // Reemplaza con tu Collection ID de torneos
-            'unique()',
-            {
-              nombre: name,
-              fecha: date,
-              enlace: link,
-              creador: currentUser ? currentUser.name : 'Anónimo',
-              fechaCreacion: new Date().toISOString()
-            }
-          );
-          
-          // Recargar la lista de torneos
-          loadTournaments();
-          
-          document.getElementById('tournamentName').value = '';
-          document.getElementById('tournamentDate').value = '';
-          document.getElementById('tournamentLink').value = '';
-          toggleCreateForm();
-        } catch (error) {
-          console.error('Error al crear torneo:', error);
-          // Fallback al método local si hay error
-          const list = document.getElementById('tournamentList');
-          const card = document.createElement('div');
-          card.className = 'tournament-card';
-          
-          let linkHTML = '';
-          if (link) {
-            linkHTML = `<a href="${link}" target="_blank">Ver más información</a>`;
-          }
-          
-          card.innerHTML = `
-            <h3>${name}</h3>
-            <p>Fecha: ${date}</p>
-            ${linkHTML}
-          `;
-          
-          list.appendChild(card);
-          document.getElementById('tournamentName').value = '';
-          document.getElementById('tournamentDate').value = '';
-          document.getElementById('tournamentLink').value = '';
-          toggleCreateForm();
-        }
-      }
-    }
-
-    async function loadTournaments() {
-      try {
-        const response = await databases.listDocuments('686b893900327977a229'); // Reemplaza con tu Collection ID de torneos
-        const list = document.getElementById('tournamentList');
-        list.innerHTML = '';
+        const newTournament = {
+          nombre: name,
+          fecha: date,
+          enlace: link || '',
+          creador: currentUser.name,
+          fechaCreacion: Date.now()
+        };
         
-        response.documents.forEach(torneo => {
-          const card = document.createElement('div');
-          card.className = 'tournament-card';
-          
-          let linkHTML = '';
-          if (torneo.enlace) {
-            linkHTML = `<a href="${torneo.enlace}" target="_blank">Ver más información</a>`;
-          }
-          
-          card.innerHTML = `
-            <h3>${torneo.nombre}</h3>
-            <p>Fecha: ${torneo.fecha}</p>
-            <p>Creado por: ${torneo.creador}</p>
-            ${linkHTML}
-          `;
-          
-          list.appendChild(card);
-        });
-      } catch (error) {
-        console.error('Error al cargar torneos:', error);
+        // Guardar en Firebase Realtime Database
+        const newTournamentRef = database.ref('tournaments').push();
+        newTournamentRef.set(newTournament)
+          .then(() => {
+            console.log("Torneo creado con ID: ", newTournamentRef.key);
+            
+            document.getElementById('tournamentName').value = '';
+            document.getElementById('tournamentDate').value = '';
+            document.getElementById('tournamentLink').value = '';
+            toggleCreateForm();
+          })
+          .catch((error) => {
+            console.error("Error agregando torneo: ", error);
+            // Fallback a localStorage si Firebase falla
+            newTournament.id = Date.now();
+            tournaments.push(newTournament);
+            saveData();
+            loadTournaments();
+            
+            document.getElementById('tournamentName').value = '';
+            document.getElementById('tournamentDate').value = '';
+            document.getElementById('tournamentLink').value = '';
+            toggleCreateForm();
+          });
       }
     }
 
-    async function addFriend() {
+    function loadTournaments() {
+      const list = document.getElementById('tournamentList');
+      list.innerHTML = '';
+      
+      if (tournaments.length === 0) {
+        list.innerHTML = '<p>No hay torneos programados todavía.</p>';
+        return;
+      }
+      
+      // Ordenar torneos por fecha de creación (más recientes primero)
+      tournaments.sort((a, b) => b.fechaCreacion - a.fechaCreacion);
+      
+      tournaments.forEach(torneo => {
+        const card = document.createElement('div');
+        card.className = 'tournament-card';
+        
+        let linkHTML = '';
+        if (torneo.enlace) {
+          linkHTML = `<a href="${torneo.enlace}" target="_blank">Ver más información</a>`;
+        }
+        
+        card.innerHTML = `
+  <h3>${torneo.nombre}</h3>
+  <p>Fecha: ${torneo.fecha}</p>
+  <p>Creado por: ${torneo.creador}</p>
+  ${linkHTML}
+`;
+          
+        
+        list.appendChild(card);
+      });
+    }
+
+    function deleteTournament(id) {
+      // Eliminar de Firebase
+      database.ref('tournaments').child(id).remove().then(() => {
+        console.log("Torneo eliminado");
+      }).catch((error) => {
+        console.error("Error eliminando torneo: ", error);
+        // Fallback a localStorage
+        tournaments = tournaments.filter(t => t.id !== id);
+        saveData();
+        loadTournaments();
+      });
+    }
+
+    function addFriend() {
       const input = document.getElementById('friendName');
       const name = input.value.trim();
       if (name && !friends.find(f => f.name === name)) {
-        try {
-          // Guardar amigo en Appwrite
-          await databases.createDocument(
-            '686b893900327977a229', // Reemplaza con tu Collection ID de amigos
-            'unique()',
-            {
-              nombre: name,
-              usuario: currentUser ? currentUser.$id : 'anonimo',
-              fecha: new Date().toISOString()
-            }
-          );
-          
-          const avatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name)}`;
-          friends.push({ name, avatar });
-          alert(`Solicitud enviada a ${name}`);
-          input.value = '';
-          updateFriendList();
-        } catch (error) {
-          console.error('Error al agregar amigo:', error);
-          // Fallback al método local si hay error
-          const avatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name)}`;
-          friends.push({ name, avatar });
-          alert(`Solicitud enviada a ${name}`);
-          input.value = '';
-          updateFriendList();
-        }
+        const avatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(name)}`;
+        friends.push({ name, avatar });
+        saveData();
+        alert(`Solicitud enviada a ${name}`);
+        input.value = '';
+        updateFriendList();
+      } else if (friends.find(f => f.name === name)) {
+        alert(`${name} ya está en tu lista de amigos.`);
       }
     }
 
@@ -504,10 +590,25 @@
         const info = document.createElement('div');
         info.innerHTML = `<strong>${friend.name}</strong><br><span style="color:#bbb;">${preview}</span>`;
 
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = 'Eliminar';
+        deleteBtn.style = 'margin-left: auto; background: #ff4d4d; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer;';
+        deleteBtn.onclick = (e) => {
+          e.stopPropagation();
+          deleteFriend(friend.name);
+        };
+
         card.appendChild(img);
         card.appendChild(info);
+        card.appendChild(deleteBtn);
         list.appendChild(card);
       });
+    }
+
+    function deleteFriend(name) {
+      friends = friends.filter(f => f.name !== name);
+      saveData();
+      updateFriendList();
     }
 
     function openFriendChat(name) {
@@ -521,6 +622,14 @@
       chatBox.id = `chat-${name}`;
       chatBox.className = 'chat-box';
 
+      // Cargar mensajes previos si existen
+      if (lastMessages[name]) {
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'message';
+        msgDiv.textContent = lastMessages[name];
+        chatBox.appendChild(msgDiv);
+      }
+
       const input = document.createElement('input');
       input.type = 'text';
       input.placeholder = `Mensaje para ${name}`;
@@ -531,7 +640,7 @@
           if (msg) {
             const msgDiv = document.createElement('div');
             msgDiv.className = 'message';
-            msgDiv.textContent = `Tú: ${msg}`;
+            msgDiv.textContent = `${currentUser.name}: ${msg}`;
             chatBox.appendChild(msgDiv);
             input.value = '';
             chatBox.scrollTop = chatBox.scrollHeight;
@@ -546,31 +655,72 @@
       container.appendChild(input);
     }
 
-    async function saveProfile() {
-      const username = document.querySelector('#profileSection input[placeholder="Nombre de usuario"]').value;
-      const status = document.querySelector('#profileSection input[placeholder="Estado personalizado"]').value;
+    function saveProfile() {
+      const username = document.getElementById('usernameInput').value;
+      const status = document.getElementById('statusInput').value;
       
-      try {
-        if (currentUser) {
-          // Actualizar perfil en Appwrite
-          await account.updateName(username);
-          await databases.createDocument(
-            '686b893900327977a229', // Reemplaza con tu Collection ID de perfiles
-            'unique()',
-            {
-              usuario: currentUser.$id,
-              nombre: username,
-              estado: status,
-              ultimaActualizacion: new Date().toISOString()
-            }
-          );
-        }
-        alert("Perfil guardado correctamente.");
-      } catch (error) {
-        console.error('Error al guardar perfil:', error);
-        alert("Perfil guardado correctamente.");
-      }
-    }
+      currentUser.name = username || 'Usuario';
+      currentUser.status = status || 'Disponible';
+      
+      saveData();
+      alert("Perfil guardado correctamente.");
+    }  
   </script>
+  
+  <script>
+  firebase.auth().onAuthStateChanged(user => {
+    if (user) {
+      document.getElementById("loginModal").style.display = "none";
+      console.log("Sesión activa:", user.displayName);
+      // Aquí puedes cargar datos personalizados o mostrar su avatar
+    } else {
+      document.getElementById("loginModal").style.display = "flex";
+    }
+  });
+</script>
+  
+  <script>
+  function guardarUsuario(user) {
+    const db = firebase.firestore();
+    db.collection("usuarios").doc(user.uid).set({
+      nombre: user.displayName,
+      email: user.email,
+      avatar: user.photoURL,
+      fecha: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+  }
+
+  // Llama esto dentro de loginGoogle/loginFacebook
+  firebase.auth().signInWithPopup(provider).then(result => {
+    const user = result.user;
+    guardarUsuario(user);
+    document.getElementById("loginModal").style.display = "none";
+  });
+</script>
+  
+  <script>
+  // Configuración Firebase
+  const firebaseConfig = {
+    apiKey: "TU_API_KEY",
+    authDomain: "bloodcommunity-72555.firebaseapp.com",
+    projectId: "bloodcommunity-72555",
+    storageBucket: "bloodcommunity-72555.appspot.com",
+    messagingSenderId: "590903784562",
+    appId: "1:590903784562:web:4e5e3d7e5e3d7e5e3d7e5e"
+  };
+  firebase.initializeApp(firebaseConfig);
+
+  // Mostrar u ocultar modal según sesión
+  firebase.auth().onAuthStateChanged(user => {
+    const modal = document.getElementById("loginModal");
+    if (user) {
+      modal.style.display = "none";
+      console.log("Sesión activa:", user.displayName);
+    } else {
+      modal.style.display = "flex";
+    }
+  });
+
+  
 </body>
 </html>
